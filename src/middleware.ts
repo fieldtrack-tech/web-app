@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { extractRoleFromSession } from "@/lib/auth/role";
 import { env } from "@/lib/env";
+import { createSupabaseFetch } from "@/lib/supabase-fetch";
 
 const ADMIN_PATHS = ["/admin"];
 const EMPLOYEE_PATHS = ["/employee"];
@@ -21,8 +22,9 @@ export async function middleware(request: NextRequest) {
 
   const supabase = createServerClient(
     env.SUPABASE_URL,
-    env.SUPABASE_ANON_KEY,
+    env.SUPABASE_PUBLIC_KEY,
     {
+      global: { fetch: createSupabaseFetch(env.SUPABASE_PUBLIC_KEY) },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet: Array<{ name: string; value: string; options?: Record<string, unknown> }>) => {

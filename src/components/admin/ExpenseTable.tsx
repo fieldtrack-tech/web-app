@@ -19,6 +19,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { supabase } from "@/lib/supabase";
 import { API } from "@/lib/api/endpoints";
 import { env } from "@/lib/env";
+import { useToast } from "@/components/ui/use-toast";
 
 export function ExpenseTable() {
   const [page, setPage] = useState(1);
@@ -27,6 +28,7 @@ export function ExpenseTable() {
   const [rejectingExpenseId, setRejectingExpenseId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [exporting, setExporting] = useState(false);
+  const { toast } = useToast();
   const LIMIT = 50;
 
   const { data, isLoading } = useExpenseSummaryByEmployee(page, LIMIT);
@@ -44,7 +46,15 @@ export function ExpenseTable() {
     setExporting(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token ?? "";
+      if (!session?.access_token) {
+        toast({
+          variant: "destructive",
+          title: "Export failed",
+          description: "Your session has expired. Log in again and retry.",
+        });
+        return;
+      }
+      const token = session.access_token;
       const url = `${env.API_BASE_URL}${API.expensesExport}`;
       const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) throw new Error(`Export failed: ${res.status}`);
@@ -54,6 +64,12 @@ export function ExpenseTable() {
       link.download = `expenses-${new Date().toISOString().substring(0, 10)}.csv`;
       link.click();
       URL.revokeObjectURL(link.href);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Export failed",
+        description: error instanceof Error ? error.message : "Could not download the expense export.",
+      });
     } finally {
       setExporting(false);
     }

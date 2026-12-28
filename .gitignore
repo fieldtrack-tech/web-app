@@ -3,6 +3,10 @@ node_modules/
 
 # === Next.js ===
 .next/
+.open-next/
+.wrangler/
+.wrangler-preview.jsonc
+.dev.vars*
 out/
 
 # === Build Artifacts ===

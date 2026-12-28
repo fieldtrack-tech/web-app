@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { env } from "@/lib/env";
+import { createSupabaseFetch } from "@/lib/supabase-fetch";
 
 /**
  * Dev-internal route guard for /admin/queues.
@@ -19,9 +21,12 @@ export default async function QueuesDevLayout({ children }: { children: ReactNod
   const cookieStore = await cookies();
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll: () => cookieStore.getAll() } }
+    env.SUPABASE_URL,
+    env.SUPABASE_PUBLIC_KEY,
+    {
+      global: { fetch: createSupabaseFetch(env.SUPABASE_PUBLIC_KEY) },
+      cookies: { getAll: () => cookieStore.getAll() },
+    }
   );
 
   const {

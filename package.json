@@ -5,13 +5,19 @@
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
+    "build:cloudflare": "opennextjs-cloudflare build",
+    "preview:cloudflare": "npm run build:cloudflare && opennextjs-cloudflare preview",
+    "deploy:preview": "opennextjs-cloudflare deploy --config .wrangler-preview.jsonc",
     "start": "next start --port 3000",
-    "lint": "next lint",
+    "lint": "eslint src scripts --ext .js,.mjs,.ts,.tsx --max-warnings=0",
     "type-check": "tsc --noEmit",
+    "preview:config": "node scripts/write-preview-wrangler-config.mjs",
     "test:selfie": "node scripts/test-attendance-selfie.mjs",
     "test:proxy": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-api-proxy.mjs",
     "test:sse": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-admin-sse.mjs",
-    "test:a11y": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-web-accessibility.mjs"
+    "test:a11y": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-web-accessibility.mjs",
+    "test:supabase": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-supabase-config.mjs",
+    "test:worker": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/test-open-next-worker.mjs"
   },
   "dependencies": {
     "@radix-ui/react-toast": "^1.2.15",
@@ -23,7 +29,7 @@
     "date-fns": "^4.1.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.462.0",
-    "next": "15.5.29",
+    "next": "15.5.31",
     "next-themes": "^0.4.6",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -33,16 +39,18 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.21.2",
     "@types/leaflet": "^1.9.14",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "autoprefixer": "^10.4.20",
     "eslint": "^8",
-    "eslint-config-next": "15.5.29",
+    "eslint-config-next": "15.5.31",
     "postcss": "^8.5.33",
     "tailwindcss": "^3.4.14",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "postcss": "$postcss",

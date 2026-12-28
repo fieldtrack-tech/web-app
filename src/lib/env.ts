@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { resolveSupabasePublicKey } from "@/lib/supabase-key";
 
-const EnvSchema = z.object({
+const RawEnvSchema = z.object({
   NEXT_PUBLIC_API_BASE_URL: z
     .string()
     .min(1, { message: "NEXT_PUBLIC_API_BASE_URL is required." })
@@ -9,29 +10,31 @@ const EnvSchema = z.object({
       { message: "NEXT_PUBLIC_API_BASE_URL must be a valid absolute URL or the proxy path /api/proxy." }
     ),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url({ message: "NEXT_PUBLIC_SUPABASE_URL must be a valid URL." }),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1, { message: "NEXT_PUBLIC_SUPABASE_ANON_KEY is required." }),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
 });
 
-type ParsedEnv = z.infer<typeof EnvSchema>;
+type ParsedEnv = z.infer<typeof RawEnvSchema>;
 
 export type Env = Readonly<{
   API_BASE_URL: ParsedEnv["NEXT_PUBLIC_API_BASE_URL"];
   SUPABASE_URL: ParsedEnv["NEXT_PUBLIC_SUPABASE_URL"];
-  SUPABASE_ANON_KEY: ParsedEnv["NEXT_PUBLIC_SUPABASE_ANON_KEY"];
+  SUPABASE_PUBLIC_KEY: string;
 }>;
 
 function buildErrorMessage(issues: z.ZodIssue[]): string {
   return [
     "[FieldTrack] Invalid environment configuration:",
     ...issues.map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`),
-    "Required: NEXT_PUBLIC_API_BASE_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "Required: NEXT_PUBLIC_API_BASE_URL, NEXT_PUBLIC_SUPABASE_URL, and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or the temporary legacy anon fallback).",
   ].join("\n");
 }
 
-function parseEnv(): ParsedEnv {
-  const parsed = EnvSchema.safeParse({
+function parseEnv(): Env {
+  const parsed = RawEnvSchema.safeParse({
     NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   });
 
@@ -39,13 +42,25 @@ function parseEnv(): ParsedEnv {
     throw new Error(buildErrorMessage(parsed.error.issues));
   }
 
-  return parsed.data;
+  let publicKey: string;
+  try {
+    publicKey = resolveSupabasePublicKey({
+      publishableKey: parsed.data.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      legacyAnonKey: parsed.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    }).key;
+  } catch (error) {
+    throw new Error([
+      "[FieldTrack] Invalid environment configuration:",
+      `  - ${error instanceof Error ? error.message : "Invalid Supabase public key."}`,
+      "Required: NEXT_PUBLIC_API_BASE_URL, NEXT_PUBLIC_SUPABASE_URL, and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or the temporary legacy anon fallback).",
+    ].join("\n"));
+  }
+
+  return {
+    API_BASE_URL: parsed.data.NEXT_PUBLIC_API_BASE_URL,
+    SUPABASE_URL: parsed.data.NEXT_PUBLIC_SUPABASE_URL,
+    SUPABASE_PUBLIC_KEY: publicKey,
+  };
 }
 
-const parsed = parseEnv();
-
-export const env: Env = Object.freeze({
-  API_BASE_URL: parsed.NEXT_PUBLIC_API_BASE_URL,
-  SUPABASE_URL: parsed.NEXT_PUBLIC_SUPABASE_URL,
-  SUPABASE_ANON_KEY: parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-});
+export const env: Env = Object.freeze(parseEnv());

@@ -1,5 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { env } from "@/lib/env";
+import { createSupabaseFetch } from "@/lib/supabase-fetch";
 
 /**
  * Singleton Supabase browser client.
@@ -11,5 +12,6 @@ import { env } from "@/lib/env";
  */
 export const supabase = createBrowserClient(
   env.SUPABASE_URL,
-  env.SUPABASE_ANON_KEY
+  env.SUPABASE_PUBLIC_KEY,
+  { global: { fetch: createSupabaseFetch(env.SUPABASE_PUBLIC_KEY) } },
 );

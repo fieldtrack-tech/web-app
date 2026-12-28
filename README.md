@@ -55,11 +55,20 @@ Required variables:
 
 - `NEXT_PUBLIC_API_BASE_URL`
 - `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
 Optional proxy variable:
 
 - `API_DESTINATION_URL` (used when base URL is `/api/proxy`)
+
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the preferred browser-safe Supabase
+key. `NEXT_PUBLIC_SUPABASE_ANON_KEY` is temporarily supported only when it is a
+legacy JWT whose `role` claim is `anon`. Configured values are validated before
+use, and privileged keys such as service-role or secret keys are rejected.
+Supabase's default API-key-as-bearer header is suppressed; requests retain a
+real signed-in user's access token, while the public key remains in `apikey`.
+All `NEXT_PUBLIC_*` values are public and embedded during the build; never put
+service-role, secret, or other privileged credentials in them.
 
 ## Local Development
 
@@ -79,11 +88,34 @@ Scripts:
 - `npm run test:proxy` (upstream SSE streaming, disconnect cleanup and ordinary proxy responses)
 - `npm run test:sse` (fragmented event streams, refresh recovery and burst handling)
 - `npm run test:a11y` (accessible labels and controls)
+- `npm run test:supabase` (public-key classification and Supabase authorization headers)
+- `npm run build:cloudflare` and `npm run test:worker` (OpenNext Worker build and local workerd smoke)
 
-Pull requests to `main` and pushes to `main` run CodeQL and Web App Validation.
-Validation uses Node 24 and disposable build settings, runs `npm audit --omit=dev --audit-level=high`,
-lint, type checks, the four regression suites and a production build. It can also
-be started manually. Neither workflow publishes the app or changes DNS.
+Pull requests to `main` and pushes to `main` or `fieldtrack-workflows` run
+CodeQL and Web App Validation. Validation uses Node 24 and synthetic, disposable
+settings, audits production dependencies, runs ESLint, type checks, the
+regression suites, an OpenNext build and a local Worker smoke. It has no
+Cloudflare credentials and does not publish the app or change DNS.
+
+### Manual Preview deployment
+
+The separate `Web Preview Deployment` workflow runs only by manual dispatch.
+Enter a full 40-character commit SHA with a successful `Web CI` check. The
+workflow verifies that exact check and deploys only the
+`fieldtrack-web-preview` Worker with Wrangler's `workers_dev` endpoint; the
+configuration has no production routes or DNS records.
+
+Configure the GitHub `Preview` environment with these values:
+
+- **Variables:** `CLOUDFLARE_ACCOUNT_ID`, `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `API_DESTINATION_URL`.
+- **Secret:** `CLOUDFLARE_API_TOKEN`, scoped to deploy the Preview Worker and
+  its required Worker resources in this account.
+
+Use a non-production Supabase project and API destination for Preview. The
+workflow requires HTTPS for both service URLs and keeps the Cloudflare token
+out of build steps. `API_DESTINATION_URL` is server-side only; do not make it a
+`NEXT_PUBLIC_*` variable.
 
 ## Data Layer Behavior
 
