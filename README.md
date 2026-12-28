@@ -80,7 +80,10 @@ Scripts:
 - `npm run test:sse` (fragmented event streams, refresh recovery and burst handling)
 - `npm run test:a11y` (accessible labels and controls)
 
-The deployment workflow checks the production dependency graph with `npm audit --omit=dev --audit-level=high`.
+Pull requests to `main` and pushes to `main` run CodeQL and Web App Validation.
+Validation uses Node 24 and disposable build settings, runs `npm audit --omit=dev --audit-level=high`,
+lint, type checks, the four regression suites and a production build. It can also
+be started manually. Neither workflow publishes the app or changes DNS.
 
 ## Data Layer Behavior
 

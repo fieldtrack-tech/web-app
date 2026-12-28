@@ -140,5 +140,6 @@ Global error strategy:
 - request id surfaced when available
 
 Verification commands include `npm run build`, `npm run lint`, `npm run type-check`,
-`npm run test:selfie`, and `npm run test:proxy`. The selfie helper suite mocks
+`npm run test:selfie`, `npm run test:proxy`, `npm run test:sse` and
+`npm run test:a11y`. The selfie helper suite mocks
 canvas and the proxy test exercises streaming and disconnects over local HTTP.
