@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { useAdminMap } from "@/hooks/queries/useDashboard";
@@ -19,16 +19,18 @@ export function LiveTracking({ employeeId }: { employeeId?: string }) {
   const [search, setSearch] = useState("");
   const [listOpen, setListOpen] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(employeeId ?? null);
-  const { data: markers = [], isLoading, error } = useAdminMap(employeeId);
-
-  const filtered = markers.filter((marker) =>
-    (!employeeId || employeeId === marker.employeeId) && (
-      marker.employeeName.toLowerCase().includes(search.trim().toLowerCase()) ||
-      (marker.employeeCode ?? "").toLowerCase().includes(search.trim().toLowerCase())
-    )
-  );
-
-  const freshCount = filtered.filter((marker) => !marker.stale).length;
+  const { data: markers, isLoading, error } = useAdminMap(employeeId);
+  const term = search.trim().toLowerCase();
+  const { filtered, freshCount } = useMemo(() => {
+    let freshCount = 0;
+    const filtered = (markers ?? []).filter((marker) => {
+      if (employeeId && employeeId !== marker.employeeId) return false;
+      if (term && !marker.employeeName.toLowerCase().includes(term) && !marker.employeeCode?.toLowerCase().includes(term)) return false;
+      if (!marker.stale) freshCount++;
+      return true;
+    });
+    return { filtered, freshCount };
+  }, [markers, employeeId, term]);
 
   return (
     <div className="relative h-[calc(100vh-8rem)] -mx-4 md:-mx-6 -mt-2">
@@ -54,6 +56,7 @@ export function LiveTracking({ employeeId }: { employeeId?: string }) {
 
       {/* Slide-in employee list panel */}
       <div
+        id="live-tracking-employees-panel"
         hidden={!listOpen}
         className="absolute top-20 bottom-4 right-4 z-[500] w-[min(18rem,calc(100%_-_2rem))] md:top-4"
       >
@@ -66,6 +69,8 @@ export function LiveTracking({ employeeId }: { employeeId?: string }) {
               className="btn-icon w-7 h-7"
               onClick={() => setListOpen(false)}
               aria-label="Close panel"
+              aria-controls="live-tracking-employees-panel"
+              aria-expanded={listOpen}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -125,8 +130,11 @@ export function LiveTracking({ employeeId }: { employeeId?: string }) {
       {/* Toggle button when panel is closed */}
       {!listOpen && (
         <button
+          type="button"
           className="absolute top-4 right-4 z-[500] flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-surface/95 backdrop-blur-sm shadow-lg border border-outline-variant/30 text-sm font-medium text-on-surface hover:bg-surface transition-colors"
           onClick={() => setListOpen(true)}
+          aria-controls="live-tracking-employees-panel"
+          aria-expanded={listOpen}
         >
           <MapPin className="w-4 h-4 text-primary" />
           Show Employees

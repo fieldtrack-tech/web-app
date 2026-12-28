@@ -3,7 +3,6 @@ import { ApiError, PaginatedResponse } from "@/types";
 import { env } from "@/lib/env";
 import { sessionIdentityKey } from "@/lib/auth/role";
 import type { Session } from "@supabase/supabase-js";
-import type { ZodSchema } from "zod";
 
 const BASE_URL = env.API_BASE_URL;
 
@@ -169,18 +168,8 @@ async function parseEnvelopeOrThrow<T extends { success?: boolean; error?: strin
   return json;
 }
 
-async function handleResponse<T>(response: Response, schema?: ZodSchema<T>): Promise<T> {
+async function handleResponse<T>(response: Response): Promise<T> {
   const json = await parseEnvelopeOrThrow<{ success: true; data: T; requestId?: string }>(response);
-  if (schema && process.env.NODE_ENV !== "production") {
-    const result = schema.safeParse(json.data);
-    if (!result.success) {
-      console.warn(
-        "[API contract drift]",
-        response.url,
-        result.error.format(),
-      );
-    }
-  }
   return json.data;
 }
 
@@ -212,11 +201,11 @@ async function handlePaginatedResponse<T>(response: Response): Promise<Paginated
 
 // ─── Public helpers ───────────────────────────────────────────────────────
 
-export async function apiGet<T>(path: string, params?: Record<string, string>): Promise<T> {
+export async function apiGet<T>(path: string, params?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   return withAuthRetry(async () => {
     const url = buildUrl(path, params);
     const headers = getAuthHeaders();
-    const response = await retryableFetch(url, { method: "GET", headers });
+    const response = await retryableFetch(url, { method: "GET", headers, signal });
     return handleResponse<T>(response);
   });
 }
@@ -235,20 +224,6 @@ export async function apiOpenEventStream(path: string, signal: AbortSignal): Pro
       throw new ApiError("Could not open the live event stream.", response.status);
     }
     return response;
-  });
-}
-
-/**
- * Like apiGet but validates the response shape against a Zod schema in dev/test.
- * In production the schema is skipped entirely — zero runtime cost.
- * Use this for endpoints where contract drift would cause silent UI bugs.
- */
-export async function apiGetValidated<T>(path: string, schema: ZodSchema<T>, params?: Record<string, string>): Promise<T> {
-  return withAuthRetry(async () => {
-    const url = buildUrl(path, params);
-    const headers = getAuthHeaders();
-    const response = await retryableFetch(url, { method: "GET", headers });
-    return handleResponse<T>(response, schema);
   });
 }
 

@@ -1,4 +1,4 @@
-import { apiGet, apiGetPaginated, apiPatch, apiPost } from "@/lib/api/client";
+import { apiGet, apiGetPaginated, apiPost } from "@/lib/api/client";
 import { API } from "@/lib/api/endpoints";
 import type { AuditLog, AttendanceSession, Employee, EmployeeProfileDetail, SearchResults } from "@/types";
 
@@ -11,15 +11,16 @@ export const adminApi = {
       ...(params.segment ? { segment: params.segment } : {}),
     }, signal),
 
-  employee: (id: string) => apiGet<Employee>(API.getEmployee(id)),
+  employee: (id: string, signal?: AbortSignal) => apiGet<Employee>(API.getEmployee(id), undefined, signal),
 
-  employeeProfile: (id: string) => apiGet<EmployeeProfileDetail>(API.employeeProfile(id)),
+  employeeProfile: (id: string, signal?: AbortSignal) =>
+    apiGet<EmployeeProfileDetail>(API.employeeProfile(id), undefined, signal),
 
-  search: (q: string, limit = 10) =>
+  search: (q: string, signal?: AbortSignal) =>
     apiGet<SearchResults>(API.search, {
       q,
-      limit: String(limit),
-    }),
+      limit: "10",
+    }, signal),
 
   createEmployee: (payload: {
     name: string;
@@ -28,14 +29,11 @@ export const adminApi = {
     phone?: string;
   }) => apiPost<Employee>(API.createEmployee, payload),
 
-  setEmployeeStatus: (id: string, is_active: boolean) =>
-    apiPatch<Employee>(API.setEmployeeStatus(id), { is_active }),
-
-  auditLogs: (limit = 50, before?: string) =>
+  auditLogs: (limit = 50, before?: string, signal?: AbortSignal) =>
     apiGet<AuditLog[]>(API.auditLogs, {
       limit: String(limit),
       ...(before ? { before } : {}),
-    }),
+    }, signal),
 
   forceCheckout: (employeeId: string) =>
     apiPost<AttendanceSession>(API.forceCheckout, { employee_id: employeeId }),

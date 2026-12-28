@@ -45,7 +45,7 @@ export function ThemeToggle({ compact = true }: ThemeToggleProps) {
         <button
           className="btn-icon"
           onClick={() => setOpen((v) => !v)}
-          aria-label="Toggle theme"
+          aria-label="Choose color theme"
           aria-expanded={open}
         >
           <CurrentIcon className="w-4 h-4" />

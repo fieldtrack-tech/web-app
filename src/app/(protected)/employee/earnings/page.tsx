@@ -12,7 +12,7 @@ export default function EarningsPage() {
   const datesValid = hasReportDates(selection);
   const report = useQuery({
     queryKey: ["field", "my-report", selection],
-    queryFn: () => fieldApi.myReport(selection),
+    queryFn: ({ signal }) => fieldApi.myReport(selection, signal),
     enabled: datesValid,
     refetchInterval: 30_000,
   });

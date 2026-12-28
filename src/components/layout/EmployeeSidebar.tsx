@@ -89,6 +89,7 @@ export function EmployeeSidebar({ isMobileOpen = false, onClose }: EmployeeSideb
             <Link
               key={href}
               href={href}
+              aria-current={isActive ? "page" : undefined}
               onClick={onClose}
               className={cn("nav-item", isActive && "active")}
             >

@@ -7,7 +7,7 @@ import { ArrowLeft, Phone, UserSquare2, Clock, CreditCard, Activity } from "luci
 import { useEmployee, useEmployeeProfile } from "@/hooks/queries/useEmployees";
 import { useEmployeeSessionHistory } from "@/hooks/queries/useSessions";
 import { useEmployeeOrgExpenses } from "@/hooks/queries/useExpenses";
-import { PageHeader, LoadingState, EmptyState, StatusBadge } from "@/components/ui";
+import { PageHeader, LoadingState, EmptyState, StatusBadge, Pagination } from "@/components/ui";
 import { formatCurrency, formatDuration, formatKm, formatDate, timeAgo } from "@/lib/utils";
 
 const TABS = ["Summary", "Sessions", "Expenses"] as const;
@@ -16,16 +16,18 @@ type Tab = (typeof TABS)[number];
 export default function EmployeeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [activeTab, setActiveTab] = useState<Tab>("Summary");
+  const [sessionPage, setSessionPage] = useState(1);
+  const SESSION_LIMIT = 50;
 
-  const { data: employee,  isLoading: loadEmp }  = useEmployee(id);
-  const { data: profile,   isLoading: loadProf } = useEmployeeProfile(id);
-  const { data: sessions,  isLoading: loadSess } = useEmployeeSessionHistory(id);
-  const { data: expenses,  isLoading: loadExp }  = useEmployeeOrgExpenses(id);
+  const { data: employee, isLoading: loadEmp } = useEmployee(id);
+  const { data: prof, isLoading: loadProf } = useEmployeeProfile(id);
+  const { data: sessions, isLoading: loadSess } = useEmployeeSessionHistory(
+    activeTab === "Sessions" ? id : null, sessionPage, SESSION_LIMIT,
+  );
+  const { data: expenses, isLoading: loadExp } = useEmployeeOrgExpenses(activeTab === "Expenses" ? id : null);
 
   if (loadEmp || loadProf) return <LoadingState />;
   if (!employee) return <EmptyState title="Employee not found" description="This employee record does not exist." />;
-
-  const prof = profile;
 
   return (
     <div className="space-y-6">
@@ -171,26 +173,39 @@ export default function EmployeeDetailPage() {
           ) : (sessions?.data ?? []).length === 0 ? (
             <EmptyState title="No sessions" description="No session data available." />
           ) : (
-            <table className="data-table w-full">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Duration</th>
-                  <th>Distance</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sessions?.data ?? []).map((s) => (
-                  <tr key={s.id}>
-                    <td>{formatDate(s.checkin_at)}</td>
-                    <td>{formatDuration(s.total_duration_seconds ?? 0)}</td>
-                    <td>{formatKm(s.total_distance_km)}</td>
-                    <td><StatusBadge status={s.checkout_at ? "CLOSED" : "ACTIVE"} /></td>
+            <>
+              <table className="data-table w-full">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Duration</th>
+                    <th>Distance</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(sessions?.data ?? []).map((s) => (
+                    <tr key={s.id}>
+                      <td>{formatDate(s.checkin_at)}</td>
+                      <td>{formatDuration(s.total_duration_seconds ?? 0)}</td>
+                      <td>{formatKm(s.total_distance_km)}</td>
+                      <td><StatusBadge status={s.checkout_at ? "CLOSED" : "ACTIVE"} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                page={sessionPage}
+                hasMore={sessionPage < (sessions?.pagination.totalPages ?? 0)}
+                onPrev={() => setSessionPage((value) => Math.max(1, value - 1))}
+                onNext={() => setSessionPage((value) => value + 1)}
+                onGoToPage={setSessionPage}
+                showing={sessions?.data.length ?? 0}
+                total={sessions?.pagination.total ?? 0}
+                totalPages={sessions?.pagination.totalPages ?? 0}
+                limit={SESSION_LIMIT}
+              />
+            </>
           )}
         </div>
       )}

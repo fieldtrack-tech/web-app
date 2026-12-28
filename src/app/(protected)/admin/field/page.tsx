@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fieldApi, formatPay, moneyToMinor, type FieldSite, type SiteInput } from "@/lib/api/field-operations";
 import { COMPANY_CURRENCY, COMPANY_TIMEZONE, COMPANY_TIMEZONE_LABEL, companyDate } from "@/lib/attendance-selfie";
@@ -11,6 +11,17 @@ import { adminApi } from "@/lib/api/admin";
 import { formatWorkDuration, hasReportDates, initialFieldReportSelection } from "@/lib/field-report";
 
 const blankSite = { name: "", address: "", latitude: "", longitude: "", arrival_radius_m: "100", departure_radius_m: "500", rate: "", is_active: true };
+
+function EmployeeReportDetails({ name, children }: { name: string; children: () => ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <details className="border-t border-outline-variant/20 pt-3" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary className="cursor-pointer font-semibold">{name} · daily report and evidence</summary>
+      {expanded && children()}
+    </details>
+  );
+}
+
 export default function FieldOperationsPage() {
   const client = useQueryClient();
   const [selection, setSelection] = useState(initialFieldReportSelection);
@@ -40,7 +51,12 @@ export default function FieldOperationsPage() {
       return directory.sort((a, b) => (a.name ?? a.full_name ?? "").localeCompare(b.name ?? b.full_name ?? ""));
     }, enabled: !!settings.data,
   });
-  const report = useQuery({ queryKey: ["field", "report", selection, employeeId], queryFn: () => fieldApi.report(selection, employeeId || undefined), enabled: !!settings.data && datesValid, refetchInterval: 30_000 });
+  const report = useQuery({
+    queryKey: ["field", "report", selection, employeeId],
+    queryFn: ({ signal }) => fieldApi.report(selection, employeeId || undefined, signal),
+    enabled: !!settings.data && datesValid,
+    refetchInterval: 30_000,
+  });
   const action = useMutation({ mutationFn: (run: () => Promise<unknown>) => run(), retry: false, meta: { suppressGlobalError: true }, onSuccess: () => {
     void client.invalidateQueries({ queryKey: ["field"] }); setNotice("Saved successfully.");
   } });
@@ -138,7 +154,7 @@ export default function FieldOperationsPage() {
         <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left"><th className="p-2">Employee</th><th>Attendance days</th><th>Check-ins</th><th>Work time</th><th>Visits</th><th>Basic pay</th><th>Visit earnings</th><th>Calculated payout</th></tr></thead>
           <tbody>{rows.map((e) => <tr key={e.employee_id} className="border-t border-outline-variant/20"><td className="p-2">{e.employee_name}<p className="text-xs">{e.employee_code}</p></td><td>{e.attendance_days}</td><td>{e.attendance_count}</td><td>{formatWorkDuration(e.worked_seconds)}{e.has_open_shift && " (active)"}</td><td>{e.visit_count}</td><td>{formatPay(e.basic_pay_minor, code)}</td><td>{formatPay(e.visit_pay_minor, code)}</td><td>{e.total_pay_minor === null ? <span className="text-error">Basic pay missing</span> : formatPay(e.total_pay_minor, code)}</td></tr>)}</tbody></table></div>
         {report.data && rows.length === 0 && <p>No employees in this period.</p>}
-        {rows.map((e) => <details key={e.employee_id} className="border-t border-outline-variant/20 pt-3"><summary className="cursor-pointer font-semibold">{e.employee_name} · daily report and evidence</summary>
+        {rows.map((e) => <EmployeeReportDetails key={e.employee_id} name={e.employee_name}>{() => <>
           <div className="mt-3"><DailyWorkTable days={e.days} currency={code} /></div>
           {e.basic_pay_months.length > 0 && <ul className="mt-3 space-y-1 text-sm">{e.basic_pay_months.map((month) => <li key={month.month}>{month.month.slice(0, 7)} basic pay · {month.amount_minor === null ? "Missing" : formatPay(month.amount_minor, code)}</li>)}</ul>}
           <div className="grid lg:grid-cols-2 gap-4 mt-3"><div><h3 className="font-semibold">Attendance</h3>{e.attendance.map((a) => <div key={a.id} className="py-2 text-sm border-b border-outline-variant/10">
@@ -147,7 +163,7 @@ export default function FieldOperationsPage() {
             {a.selfie_available ? <button className="text-primary underline" disabled={!!openingSelfie} onClick={() => { void viewSelfie(a.id); }}>{openingSelfie === a.id ? "Opening selfie…" : "View selfie"}</button> : <span className="text-on-surface-variant">{a.selfie_verified ? "Selfie verified · image expired" : "Selfie unavailable"}</span>}
           </div>)}</div><div><h3 className="font-semibold">Verified visits</h3>{e.visits.map((v) => <div key={v.id} className="py-2 text-sm border-b border-outline-variant/10"><p>{v.site_name} · {formatPay(v.rate_minor, code)}</p>
             <p>{new Date(v.arrived_at).toLocaleString(undefined, { timeZone: companyTimezone })}</p>{v.departed_from_at && <p className="text-on-surface-variant">Distant GPS observed {new Date(v.departed_from_at).toLocaleString(undefined, { timeZone: companyTimezone })}</p>}</div>)}</div></div>
-        </details>)}
+        </>}</EmployeeReportDetails>)}
       </section>
       {datesValid && employeeId && <EmployeePayment key={JSON.stringify([employeeId, selection])} employeeId={employeeId} selection={selection} timezone={companyTimezone} />}
     </>}

@@ -25,7 +25,7 @@ Client behavior:
 
 ### Auth
 
-- `GET /auth/me` via `authApi.me()`
+- Supabase supplies the session and access token; the app derives the current identity and role from that session.
 
 ### Attendance and Sessions
 
@@ -33,8 +33,8 @@ Client behavior:
 - `POST /attendance/selfie-challenge`
 - `GET /attendance/:sessionId/selfie`
 - `POST /attendance/check-out`
-- `POST /attendance/:sessionId/recalculate`
 - `GET /attendance/my-sessions`
+- `GET /attendance/sessions/:id`
 - `GET /admin/sessions`
 - `GET /admin/sessions/:id/locations`
 
@@ -65,7 +65,7 @@ network connectivity, and the browser's ability to schedule time and location re
 - `POST /expenses/receipt-upload-url`
 - `GET /expenses/my`
 - `GET /admin/expenses`
-- `PATCH /admin/expenses/:id`
+- `PATCH /admin/expenses/:id` (includes `rejection_comment` when rejecting)
 - `GET /admin/expenses/summary`
 - `GET /admin/expenses/export`
 
@@ -82,21 +82,18 @@ Expense status values used:
 - `GET /admin/employees`
 - `POST /admin/employees`
 - `GET /admin/employees/:id`
-- `PATCH /admin/employees/:id/status`
+- `GET /admin/employees/:id/profile`
 - `GET /admin/search`
 - `GET /admin/audit-log`
 - `POST /admin/force-checkout`
 
 ### Analytics and Dashboards
 
-- `GET /dashboard/my-summary`
 - `GET /admin/dashboard`
 - `GET /admin/monitoring/map`
 - `GET /admin/org-summary`
-- `GET /admin/user-summary`
 - `GET /admin/top-performers`
 - `GET /admin/session-trend`
-- `GET /admin/leaderboard`
 - `GET /leaderboard`
 
 Date filtering follows backend contract (`from`, `to`) and optional metric/limit params where applicable.
@@ -164,7 +161,7 @@ Examples:
 Caching patterns:
 
 - global stale time 60s, with hook-level overrides
-- paginated hooks use `keepPreviousData`
+- paginated hooks keep previous pages within the same employee scope
 - selected admin views use polling/refetch intervals
 
 ## Mutation and Invalidation
@@ -175,7 +172,8 @@ Mutation handling patterns:
 - optimistic expense review with rollback on error
 - invalidate affected domains on settle (for example sessions + dashboard + employees)
 
-`useAdminSSE` invalidates queries when session or expense events arrive. It
-opens the stream with bearer-header authentication and reconnects with backoff.
+`useAdminSSE` batches session and expense invalidations in 100 ms windows.
+It opens the stream with bearer-header authentication, reconnects with backoff,
+and refreshes affected views on reconnect or `system.refresh`.
 The Next.js proxy streams `/admin/events` as it arrives and buffers regular API
 responses within its request timeout. The live map polls the API for GPS positions.

@@ -3,7 +3,17 @@ import { twMerge } from "tailwind-merge";
 import { format, formatDistanceToNow, isToday, isYesterday, parseISO } from "date-fns";
 
 const INDIAN_LOCALE = "en-IN";
-const INDIAN_CURRENCY = "INR";
+const numberFormatter = new Intl.NumberFormat(INDIAN_LOCALE);
+const currencyFormatter = new Intl.NumberFormat(INDIAN_LOCALE, {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+});
+const timeFormatter = new Intl.DateTimeFormat(INDIAN_LOCALE, {
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
 
 function parseDateOrNull(iso: string): Date | null {
   try {
@@ -12,14 +22,6 @@ function parseDateOrNull(iso: string): Date | null {
   } catch {
     return null;
   }
-}
-
-function formatIndianTime(date: Date): string {
-  return new Intl.DateTimeFormat(INDIAN_LOCALE, {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date);
 }
 
 /** Merge Tailwind classes safely. */
@@ -44,22 +46,14 @@ export function formatKm(km: number | null | undefined): string {
   return `${km.toFixed(1)} km`;
 }
 
-/** Format currency (INR by default). */
-export function formatCurrency(
-  amount: number,
-  currency = INDIAN_CURRENCY,
-  locale = INDIAN_LOCALE
-): string {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(amount);
+/** Format expenses in INR. */
+export function formatCurrency(amount: number): string {
+  return currencyFormatter.format(amount);
 }
 
 /** Format a large number with comma separators. */
 export function formatNumber(n: number): string {
-  return new Intl.NumberFormat(INDIAN_LOCALE).format(n);
+  return numberFormatter.format(n);
 }
 
 /** Format ISO date string as Today/Yesterday or dd MMM yyyy. */
@@ -75,7 +69,7 @@ export function formatDate(iso: string): string {
 export function formatDateTime(iso: string): string {
   const date = parseDateOrNull(iso);
   if (!date) return iso;
-  const time = formatIndianTime(date);
+  const time = timeFormatter.format(date);
   if (isToday(date)) return `Today, ${time}`;
   if (isYesterday(date)) return `Yesterday, ${time}`;
   return `${format(date, "dd MMM yyyy")}, ${time}`;
@@ -107,16 +101,4 @@ export function getInitials(name: string | null | undefined): string {
     .slice(0, 2)
     .map((n) => n[0]?.toUpperCase() ?? "")
     .join("");
-}
-
-/** Build a query string from an object, ignoring null/undefined values. */
-export function buildQuery(
-  params: Record<string, string | number | boolean | null | undefined>
-): string {
-  const q = new URLSearchParams();
-  for (const [key, val] of Object.entries(params)) {
-    if (val != null && val !== "") q.set(key, String(val));
-  }
-  const str = q.toString();
-  return str ? `?${str}` : "";
 }

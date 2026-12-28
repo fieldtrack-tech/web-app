@@ -11,6 +11,8 @@
 
 /* ── Light Mode (default) ──────────────────────────────────────────────── */
 :root {
+  --font-lexend: var(--font-public-sans);
+
   /* Backgrounds */
   --background:                  220 14% 96%;
   --surface:                     0 0% 100%;

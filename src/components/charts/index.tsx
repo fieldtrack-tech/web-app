@@ -1,46 +1,7 @@
 "use client";
 
-import { LineChart, Line, ResponsiveContainer } from "recharts";
-
-interface SparklineProps {
-  data: number[];
-  color?: string;
-  height?: number;
-}
-
-export function KpiSparkline({
-  data,
-  color = "#2da84e",
-  height = 40,
-}: SparklineProps) {
-  const chartData = data.map((value, index) => ({ index, value }));
-  const gradId = `spark-${Math.random().toString(36).slice(2, 7)}`;
-
-  return (
-    <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={chartData}>
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity={0.15} />
-            <stop offset="100%" stopColor={color} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <Line
-          type="monotone"
-          dataKey="value"
-          stroke={color}
-          strokeWidth={1.5}
-          dot={false}
-          activeDot={{ r: 2, fill: color }}
-          isAnimationActive={false}
-        />
-      </LineChart>
-    </ResponsiveContainer>
-  );
-}
-
-// ─── OrgAnalytics multi-line chart ────────────────────────────────────────
 import {
+  ResponsiveContainer,
   AreaChart,
   Area,
   XAxis,

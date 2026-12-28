@@ -24,6 +24,8 @@ export function ExpenseTable() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
+  const [rejectingExpenseId, setRejectingExpenseId] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
   const [exporting, setExporting] = useState(false);
   const LIMIT = 50;
 
@@ -35,17 +37,8 @@ export function ExpenseTable() {
 
   const selectedSummary = summaries.find((summary) => summary.employeeId === selectedEmployeeId) ?? null;
   const { data: selectedExpenses = [], isLoading: detailLoading } = useEmployeePendingExpenses(
-    selectedSummary
-      ? {
-          employeeId: selectedSummary.employeeId,
-          employeeName: selectedSummary.employeeName,
-          employeeCode: selectedSummary.employeeCode,
-          pendingCount: selectedSummary.pendingCount,
-        }
-      : null,
+    selectedSummary?.employeeId ?? null,
   );
-  const sortedSelectedExpenses = selectedExpenses
-    .sort((left, right) => Number(right.status === "PENDING") - Number(left.status === "PENDING"));
 
   async function handleExport() {
     setExporting(true);
@@ -66,10 +59,10 @@ export function ExpenseTable() {
     }
   }
 
-  const filtered = summaries.filter((summary) =>
-    !search ||
-    summary.employeeName.toLowerCase().includes(search.toLowerCase()) ||
-    (summary.employeeCode ?? "").toLowerCase().includes(search.toLowerCase())
+  const term = search.toLowerCase();
+  const filtered = !term ? summaries : summaries.filter((summary) =>
+    summary.employeeName.toLowerCase().includes(term) ||
+    (summary.employeeCode ?? "").toLowerCase().includes(term)
   );
 
   if (isLoading) return <LoadingSkeleton variant="table" />;
@@ -79,9 +72,11 @@ export function ExpenseTable() {
       {/* Toolbar */}
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-on-surface-variant" />
+          <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-on-surface-variant" />
           <input
+            type="text"
             className="input pl-9 h-9 text-xs"
+            aria-label="Search employees awaiting review"
             placeholder="Search employees awaiting review…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -132,7 +127,7 @@ export function ExpenseTable() {
                       <td>
                         <div className="flex items-center gap-2.5">
                           <Avatar name={summary.employeeName} size="sm" />
-                          <div>
+                          <div className="min-w-0">
                             <Link href={`/admin/employees/${summary.employeeId}`} className="font-medium text-on-surface hover:text-primary transition-colors" onClick={(e) => e.stopPropagation()}>
                               {summary.employeeName}
                             </Link>
@@ -140,6 +135,18 @@ export function ExpenseTable() {
                               {summary.employeeCode ? `#${summary.employeeCode}` : summary.employeeId}
                             </p>
                           </div>
+                          <button
+                            type="button"
+                            aria-label={`Review expense claims for ${summary.employeeName}`}
+                            aria-pressed={selectedEmployeeId === summary.employeeId}
+                            className="btn-secondary ml-auto shrink-0 px-2 py-1 text-xs"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setSelectedEmployeeId(summary.employeeId);
+                            }}
+                          >
+                            Review
+                          </button>
                         </div>
                       </td>
                       <td>
@@ -166,7 +173,7 @@ export function ExpenseTable() {
               title="Select an employee"
               description="Choose a row to inspect and action that employee's expense claims."
             />
-          ) : detailLoading && sortedSelectedExpenses.length === 0 ? (
+          ) : detailLoading && selectedExpenses.length === 0 ? (
             <LoadingSkeleton variant="list" />
           ) : (
             <>
@@ -189,13 +196,13 @@ export function ExpenseTable() {
               </div>
 
               <div className="space-y-3">
-                {sortedSelectedExpenses.length === 0 ? (
+                {selectedExpenses.length === 0 ? (
                   <EmptyState
                     title="No expense details"
                     description="No expense rows were returned for this employee."
                   />
                 ) : (
-                  sortedSelectedExpenses.map((exp) => (
+                  selectedExpenses.map((exp) => (
                     <div key={exp.id} className="rounded-xl border border-outline-variant/20 p-3 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div>
@@ -215,6 +222,7 @@ export function ExpenseTable() {
                             onClick={() =>
                               reviewMutation.mutate({
                                 id: exp.id,
+                                employeeId: selectedSummary.employeeId,
                                 status: "APPROVED",
                               })
                             }
@@ -225,17 +233,47 @@ export function ExpenseTable() {
                           </button>
                           <button
                             className="btn-secondary px-3 py-1.5 text-xs text-error"
-                            onClick={() =>
-                              reviewMutation.mutate({
-                                id: exp.id,
-                                status: "REJECTED",
-                              })
-                            }
+                            onClick={() => {
+                              setRejectingExpenseId(exp.id);
+                              setRejectionReason("");
+                            }}
                             disabled={reviewMutation.isPending}
                           >
                             <X className="mr-1 inline-flex h-3.5 w-3.5" />
                             Reject
                           </button>
+                        </div>
+                      ) : null}
+                      {rejectingExpenseId === exp.id ? (
+                        <div role="dialog" aria-label="Reject expense" className="space-y-2 rounded-lg bg-error/5 p-3">
+                          <label htmlFor={`rejection-reason-${exp.id}`} className="text-xs font-medium text-on-surface">
+                            Reason for rejection (required)
+                          </label>
+                          <textarea
+                            id={`rejection-reason-${exp.id}`}
+                            className="input min-h-20 w-full resize-y text-sm"
+                            maxLength={1000}
+                            value={rejectionReason}
+                            onChange={(event) => setRejectionReason(event.target.value)}
+                            placeholder="Explain why this expense is being rejected"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              className="btn-secondary px-3 py-1.5 text-xs"
+                              onClick={() => setRejectingExpenseId(null)}
+                              disabled={reviewMutation.isPending}
+                            >Cancel</button>
+                            <button
+                              className="btn-primary px-3 py-1.5 text-xs"
+                              disabled={reviewMutation.isPending || !rejectionReason.trim()}
+                              onClick={() => reviewMutation.mutate({
+                                id: exp.id,
+                                employeeId: selectedSummary.employeeId,
+                                status: "REJECTED",
+                                rejectionComment: rejectionReason.trim(),
+                              }, { onSuccess: () => setRejectingExpenseId(null) })}
+                            >Reject expense</button>
+                          </div>
                         </div>
                       ) : null}
                     </div>

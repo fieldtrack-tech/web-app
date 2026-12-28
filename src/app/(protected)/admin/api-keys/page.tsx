@@ -114,9 +114,14 @@ export default function AdminApiKeysPage() {
           Create API key
         </button>
 
+        <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {revealedKey ? "API key created." : ""}
+        </p>
         {revealedKey ? (
           <div className="rounded-lg border border-warning/40 bg-warning-container/20 p-3">
-            <p className="text-xs font-semibold text-on-surface">Copy this key now. It will not be shown again.</p>
+            <p className="text-xs font-semibold text-on-surface">
+              Copy this key now. It will not be shown again.
+            </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <code className="block overflow-x-auto text-xs text-on-surface">{revealedKey}</code>
               <button
@@ -178,6 +183,7 @@ export default function AdminApiKeysPage() {
                     <div className="flex gap-2">
                       <button
                         className="btn-secondary h-8 px-2 text-xs"
+                        aria-label={row.active ? `Disable API key ${row.name}` : `Enable API key ${row.name}`}
                         onClick={async () => {
                           try {
                             setActionError(null);
@@ -195,6 +201,7 @@ export default function AdminApiKeysPage() {
                       </button>
                       <button
                         className="btn-secondary h-8 px-2 text-xs text-error"
+                        aria-label={`Delete API key ${row.name}`}
                         onClick={async () => {
                           try {
                             setActionError(null);

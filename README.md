@@ -77,6 +77,8 @@ Scripts:
 - `npm run type-check`
 - `npm run test:selfie` (IST boundaries, visible image footer and GPS EXIF helpers)
 - `npm run test:proxy` (upstream SSE streaming, disconnect cleanup and ordinary proxy responses)
+- `npm run test:sse` (fragmented event streams, refresh recovery and burst handling)
+- `npm run test:a11y` (accessible labels and controls)
 
 The deployment workflow checks the production dependency graph with `npm audit --omit=dev --audit-level=high`.
 

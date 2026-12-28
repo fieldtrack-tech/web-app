@@ -1,32 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiOpenEventStream } from "@/lib/api/client";
-import { sessionKeys } from "@/hooks/queries/useSessions";
-
-export async function readAdminEvents(
-  stream: ReadableStream<Uint8Array>,
-  onLine: (line: string) => void,
-) {
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let unfinished = "";
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) return;
-      const lines = (unfinished + decoder.decode(value, { stream: true })).split("\n");
-      unfinished = lines.pop() ?? "";
-      for (const line of lines) onLine(line.trimEnd());
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
+import { API } from "@/lib/api/endpoints";
+import { createAdminEventHandler, readAdminEvents } from "@/lib/api/admin-event-invalidation";
 
 export function useAdminSSE(enabled: boolean, accessToken?: string) {
   const queryClient = useQueryClient();
+  // Token renewal restarts the transport, but the same identity may have missed events.
+  const events = useMemo(() => createAdminEventHandler((queryKey) => {
+    void queryClient.invalidateQueries({ queryKey });
+  }), [queryClient]);
 
   useEffect(() => {
     if (!enabled || !accessToken) return;
@@ -35,33 +20,19 @@ export function useAdminSSE(enabled: boolean, accessToken?: string) {
     let reconnect: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
 
-    function handleLine(line: string) {
-      if (abort.signal.aborted || !line.startsWith("event:")) return;
-      switch (line.slice("event:".length).trim()) {
-        case "connected":
-          failures = 0;
-          break;
-        case "session.checkin":
-        case "session.checkout":
-          void queryClient.invalidateQueries({ queryKey: sessionKeys.all });
-          void queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
-          void queryClient.invalidateQueries({ queryKey: ["adminMap"] });
-          void queryClient.invalidateQueries({ queryKey: ["field", "report"] });
-          break;
-        case "expense.created":
-        case "expense.status":
-          void queryClient.invalidateQueries({ queryKey: ["expenses"] });
-          void queryClient.invalidateQueries({ queryKey: ["adminDashboard"] });
-          break;
-      }
+    function onEvent(event: string) {
+      if (abort.signal.aborted) return;
+      if (event === "connected") failures = 0;
+      events.handle(event);
     }
 
     async function connect() {
       try {
-        const response = await apiOpenEventStream("/admin/events", abort.signal);
-        if (response.body) await readAdminEvents(response.body, handleLine);
-      } catch {
-        // Reconnect after a stream, authentication, or network interruption.
+        const response = await apiOpenEventStream(API.adminEvents, abort.signal);
+        if (response.body) await readAdminEvents(response.body, onEvent);
+      } catch (error) {
+        if (abort.signal.aborted) return;
+        console.warn("Admin event stream interrupted; reconnecting.", error);
       }
       if (abort.signal.aborted) return;
       const delay = Math.min(30_000, 1000 * 2 ** failures);
@@ -73,6 +44,7 @@ export function useAdminSSE(enabled: boolean, accessToken?: string) {
     return () => {
       abort.abort();
       clearTimeout(reconnect);
+      events.cancel();
     };
-  }, [enabled, accessToken, queryClient]);
+  }, [enabled, accessToken, events]);
 }

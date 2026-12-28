@@ -36,7 +36,7 @@ function MapView({ fleet, className, selectedEmployeeId }: FleetMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const markers = useRef(new Map<string, { marker: L.Marker; stale: boolean; recordedAt: string; employeeName: string }>());
-  const visibleMembership = useRef("");
+  const wasFollowing = useRef(false);
 
   useEffect(() => {
     if (!container.current) return;
@@ -59,7 +59,7 @@ function MapView({ fleet, className, selectedEmployeeId }: FleetMapProps) {
     return () => {
       instance.remove();
       currentMarkers.clear();
-      visibleMembership.current = "";
+      wasFollowing.current = false;
       map.current = null;
     };
   }, []);
@@ -68,11 +68,13 @@ function MapView({ fleet, className, selectedEmployeeId }: FleetMapProps) {
     const instance = map.current;
     if (!instance) return;
 
+    let membershipChanged = false;
     const visible = new Set(fleet.map((member) => member.employeeId));
     markers.current.forEach((entry, id) => {
       if (!visible.has(id)) {
         entry.marker.remove();
         markers.current.delete(id);
+        membershipChanged = true;
       }
     });
 
@@ -81,6 +83,7 @@ function MapView({ fleet, className, selectedEmployeeId }: FleetMapProps) {
       const coordinates: L.LatLngTuple = [member.latitude, member.longitude];
 
       if (!existing) {
+        membershipChanged = true;
         const marker = L.marker(coordinates, { icon: markerIcon(member.stale) })
           .bindPopup(markerDetails(member))
           .addTo(instance);
@@ -104,18 +107,16 @@ function MapView({ fleet, className, selectedEmployeeId }: FleetMapProps) {
       }
     }
 
-    const membership = Array.from(visible).sort().join(",");
     const selected = selectedEmployeeId ? markers.current.get(selectedEmployeeId) : undefined;
     if (selected) {
       const coordinates = selected.marker.getLatLng();
       if (instance.getZoom() < 14) instance.setView(coordinates, 14);
       else if (!instance.getCenter().equals(coordinates)) instance.panTo(coordinates);
-      visibleMembership.current = "";
-    } else if (visibleMembership.current !== membership) {
+    } else if (membershipChanged || wasFollowing.current) {
       instance.closePopup();
       instance.fitBounds(L.latLngBounds(fleet.map(({ latitude, longitude }) => [latitude, longitude])).pad(0.2), { maxZoom: 14 });
-      visibleMembership.current = membership;
     }
+    wasFollowing.current = !!selected;
   }, [fleet, selectedEmployeeId]);
 
   return <div ref={container} className={className ?? "h-80 w-full rounded-2xl"} aria-label="Employee location map" />;

@@ -49,7 +49,3 @@ export const env: Env = Object.freeze({
   SUPABASE_URL: parsed.NEXT_PUBLIC_SUPABASE_URL,
   SUPABASE_ANON_KEY: parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY,
 });
-
-export function validateEnv(): void {
-  parseEnv();
-}

@@ -10,11 +10,3 @@ export function useMyProfile(options?: { enabled?: boolean }) {
     enabled: options?.enabled !== false,
   });
 }
-
-export function useEmployeeProfile(employeeId: string) {
-  return useQuery({
-    queryKey: ["employeeProfile", employeeId],
-    queryFn: () => profileApi.employeeProfile(employeeId),
-    enabled: !!employeeId,
-  });
-}

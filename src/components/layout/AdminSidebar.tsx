@@ -100,6 +100,7 @@ export function AdminSidebar({ isMobileOpen = false, onClose }: AdminSidebarProp
             <Link
               key={href}
               href={href}
+              aria-current={isActive ? "page" : undefined}
               onClick={onClose}
               className={cn("nav-item", isActive && "active")}
             >

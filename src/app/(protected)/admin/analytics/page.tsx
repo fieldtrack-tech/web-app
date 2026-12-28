@@ -1,14 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { useOrgSummary, useSessionTrend, useTopPerformers } from "@/hooks/queries/useAnalytics";
 import { useDebounce } from "@/hooks/useDebounce";
 import { PageHeader, EmptyState } from "@/components/ui";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
-import { OrgAnalyticsChart } from "@/components/charts/index";
+import dynamic from "next/dynamic";
 import { formatDuration, formatKm } from "@/lib/utils";
 import { Trophy } from "lucide-react";
 import type { TopPerformerMetric } from "@/types";
+
+const OrgAnalyticsChart = dynamic(
+  () => import("@/components/charts").then((m) => m.OrgAnalyticsChart),
+  { ssr: false, loading: () => <div className="h-[280px] animate-pulse bg-surface-container-high rounded-xl" /> },
+);
 
 const METRICS: Array<Extract<TopPerformerMetric, "distance" | "duration" | "sessions">> = [
   "distance",
@@ -20,10 +25,6 @@ function defaultFromDate(): string {
   const from = new Date();
   from.setDate(from.getDate() - 29);
   return from.toISOString().slice(0, 10);
-}
-
-function toQueryDate(date: string, boundary: "start" | "end"): string {
-  return new Date(`${date}T${boundary === "start" ? "00:00:00.000" : "23:59:59.999"}`).toISOString();
 }
 
 function metricLabel(metric: TopPerformerMetric): string {
@@ -49,20 +50,11 @@ export default function AdminAnalyticsPage() {
   const debouncedTo = useDebounce(to, 400);
   const debouncedMetric = useDebounce(metric, 300);
 
-  const range = useMemo(
-    () => ({ from: toQueryDate(debouncedFrom, "start"), to: toQueryDate(debouncedTo, "end") }),
-    [debouncedFrom, debouncedTo]
-  );
-
-  const { data: summary, isLoading: loadSum } = useOrgSummary(range);
-  const { data: trend = [], isLoading: loadTrend } = useSessionTrend(range);
-  const { data: topPerfs = [], isLoading: loadTop } = useTopPerformers(debouncedMetric, range);
-
-  const chartData = trend.map((row) => ({
-    date: row.date,
-    sessions: row.sessions,
-    distanceKm: Number(row.distance.toFixed(2)),
-  }));
+  const range = useMemo(() => {
+    const start = new Date(`${debouncedFrom}T00:00:00.000`);
+    const end = new Date(`${debouncedTo}T23:59:59.999`);
+    return start <= end ? { from: start.toISOString(), to: end.toISOString() } : null;
+  }, [debouncedFrom, debouncedTo]);
 
   return (
     <div className="space-y-6">
@@ -79,10 +71,11 @@ export default function AdminAnalyticsPage() {
         </label>
         <div className="space-y-2 text-xs text-on-surface-variant uppercase tracking-wider">
           <span>Metric</span>
-          <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Analytics metric" className="flex flex-wrap gap-2">
             {METRICS.map((option) => (
               <button
                 key={option}
+                aria-pressed={option === metric}
                 className={option === metric ? "btn-primary px-3 py-2 text-xs" : "btn-secondary px-3 py-2 text-xs"}
                 onClick={() => setMetric(option)}
                 type="button"
@@ -94,6 +87,30 @@ export default function AdminAnalyticsPage() {
         </div>
       </div>
 
+      {range ? (
+        <AnalyticsResults range={range} metric={debouncedMetric} />
+      ) : (
+        <p role="status">Choose a valid start and end date.</p>
+      )}
+    </div>
+  );
+}
+
+const AnalyticsResults = memo(function AnalyticsResults({ range, metric }: {
+  range: { from: string; to: string };
+  metric: TopPerformerMetric;
+}) {
+  const { data: summary, isLoading: loadSum } = useOrgSummary(range);
+  const { data: trend, isLoading: loadTrend } = useSessionTrend(range);
+  const { data: topPerfs = [], isLoading: loadTop } = useTopPerformers(metric, range);
+  const chartData = useMemo(() => (trend ?? []).map((row) => ({
+    date: row.date,
+    sessions: row.sessions,
+    distanceKm: Number(row.distance.toFixed(2)),
+  })), [trend]);
+
+  return (
+    <>
       {/* Summary stat strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
@@ -127,7 +144,7 @@ export default function AdminAnalyticsPage() {
       <div className="card space-y-4">
         <p className="font-manrope font-bold text-on-surface flex items-center gap-2">
           <Trophy className="w-4 h-4 text-primary" />
-          Top Performers — {metricLabel(debouncedMetric)}
+          Top Performers — {metricLabel(metric)}
         </p>
         {loadTop ? (
           <LoadingSkeleton variant="list" />
@@ -150,12 +167,12 @@ export default function AdminAnalyticsPage() {
                   </span>
                   <span className="text-sm font-medium text-on-surface">{p.employeeName}</span>
                 </div>
-                <span className="text-sm text-on-surface-variant">{metricValue(debouncedMetric, p)}</span>
+                <span className="text-sm text-on-surface-variant">{metricValue(metric, p)}</span>
               </div>
             ))}
           </div>
         )}
       </div>
-    </div>
+    </>
   );
-}
+});

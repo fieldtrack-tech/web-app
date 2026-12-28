@@ -31,7 +31,16 @@ export function TriggerEventCard() {
     <div className="card space-y-3">
       <h3 className="font-manrope font-bold text-on-surface">Trigger Event</h3>
       <p className="text-xs text-on-surface-variant">Creates an employee to trigger webhook events.</p>
-      <input className="input w-full" value={name} onChange={(e) => setName(e.target.value)} placeholder="Employee name" />
+      <div className="space-y-1">
+        <label htmlFor="trigger-employee-name" className="text-xs font-medium text-on-surface">Employee name</label>
+        <input
+          id="trigger-employee-name"
+          className="input w-full"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Employee name"
+        />
+      </div>
       <button className="btn-primary" onClick={trigger} disabled={createEmployee.isPending || !name}>
         {createEmployee.isPending ? <Spinner size="sm" /> : null}
         Trigger employee.created

@@ -26,6 +26,55 @@ function resolveDestination(): string | undefined {
 }
 
 const DESTINATION = resolveDestination();
+const MAX_REQUEST_BODY_BYTES = 1_000_000;
+
+class RequestBodyTooLarge extends Error {}
+
+async function readBoundedBody(req: Request, signal: AbortSignal): Promise<ArrayBuffer | undefined> {
+  if (req.method === "GET" || req.method === "HEAD" || !req.body) return undefined;
+  const declared = req.headers.get("content-length");
+  if (declared && /^\d+$/.test(declared) && Number(declared) > MAX_REQUEST_BODY_BYTES) {
+    throw new RequestBodyTooLarge();
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const cancelOnAbort = () => { void reader.cancel(signal.reason); };
+  signal.addEventListener("abort", cancelOnAbort, { once: true });
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_REQUEST_BODY_BYTES) {
+        await reader.cancel("request body too large");
+        throw new RequestBodyTooLarge();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    signal.removeEventListener("abort", cancelOnAbort);
+    reader.releaseLock();
+  }
+
+  const first = chunks[0];
+  if (chunks.length === 1 && first.buffer instanceof ArrayBuffer &&
+      first.byteOffset === 0 && first.byteLength === first.buffer.byteLength) {
+    return first.buffer;
+  }
+
+  const body = new ArrayBuffer(size);
+  const view = new Uint8Array(body);
+  let offset = 0;
+  for (const chunk of chunks) {
+    view.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
 
 async function handler(
   req: Request,
@@ -57,22 +106,22 @@ async function handler(
   headers.delete("host");
   headers.delete("connection");
   headers.delete("cookie");
+  // Fetch computes framing for the bounded body, including chunked browser requests.
+  headers.delete("transfer-encoding");
+  headers.delete("content-length");
   if (streamEvents) headers.set("accept-encoding", "identity");
-
-  const body =
-    req.method === "GET" || req.method === "HEAD"
-      ? undefined
-      : await req.arrayBuffer();
 
   let res: Response;
   const upstream = new AbortController();
   const timeout = setTimeout(() => upstream.abort(), 15_000);
+  const signal = AbortSignal.any([req.signal, upstream.signal]);
   try {
+    const body = await readBoundedBody(req, signal);
     res = await fetch(url, {
       method: req.method,
       headers,
       body,
-      signal: AbortSignal.any([req.signal, upstream.signal]),
+      signal,
       cache: "no-store",
       redirect: "manual",
     });
@@ -92,6 +141,18 @@ async function handler(
     const noBody = req.method === "HEAD" || res.status === 204 || res.status === 205 || res.status === 304;
     return new Response(noBody ? null : await res.arrayBuffer(), { status: res.status, headers: responseHeaders });
   } catch (err) {
+    if (err instanceof RequestBodyTooLarge) {
+      return new Response(JSON.stringify({ error: "Request body exceeds the 1000000 byte limit." }), {
+        status: 413,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (upstream.signal.aborted && !req.signal.aborted) {
+      return new Response(JSON.stringify({ error: "Upstream request timed out." }), {
+        status: 504,
+        headers: { "content-type": "application/json" },
+      });
+    }
     const message = err instanceof Error ? err.message : "Upstream fetch failed";
     return new Response(JSON.stringify({ error: message }), {
       status: 502,

@@ -2,49 +2,41 @@ import { apiGet } from "@/lib/api/client";
 import { API } from "@/lib/api/endpoints";
 import type {
   AdminDashboardData,
-  DashboardSummary,
   LeaderboardEntry,
   OrgSummaryData,
   SessionTrendEntry,
   TopPerformerEntry,
   TopPerformerMetric,
-  UserSummaryData,
   EmployeeMapMarker,
 } from "@/types";
 
-interface DateRangeParams {
+export interface DateRange {
   from?: string;
   to?: string;
   [key: string]: string | number | boolean | null | undefined;
 }
 
 export const analyticsApi = {
-  orgSummary: (params: DateRangeParams = {}) =>
-    apiGet<OrgSummaryData>(API.orgSummary, stringifyParams(params)),
-
-  userSummary: (userId: string, params: DateRangeParams = {}) =>
-    apiGet<UserSummaryData>("/admin/user-summary", stringifyParams({ userId, ...params })),
+  orgSummary: (params: DateRange, signal?: AbortSignal) =>
+    apiGet<OrgSummaryData>(API.orgSummary, stringifyParams(params), signal),
 
   topPerformers: (
     metric: TopPerformerMetric,
-    params: DateRangeParams & { limit?: number } = {}
+    params: DateRange & { limit?: number },
+    signal?: AbortSignal,
   ) =>
-    apiGet<TopPerformerEntry[]>(API.topPerformers, stringifyParams({ metric, ...params })),
+    apiGet<TopPerformerEntry[]>(API.topPerformers, stringifyParams({ metric, ...params }), signal),
 
-  sessionTrend: (params: DateRangeParams = {}) =>
-    apiGet<SessionTrendEntry[]>(API.sessionTrend, stringifyParams(params)),
+  sessionTrend: (params: DateRange, signal?: AbortSignal) =>
+    apiGet<SessionTrendEntry[]>(API.sessionTrend, stringifyParams(params), signal),
 
-  leaderboard: (params: { metric: TopPerformerMetric; limit?: number } & DateRangeParams) =>
-    apiGet<LeaderboardEntry[]>(API.leaderboard, stringifyParams(params)),
+  leaderboard: (params: { metric: TopPerformerMetric; limit?: number } & DateRange, signal?: AbortSignal) =>
+    apiGet<LeaderboardEntry[]>(API.leaderboard, stringifyParams(params), signal),
 
-  adminLeaderboard: (params: { metric: TopPerformerMetric; limit?: number } & DateRangeParams) =>
-    apiGet<LeaderboardEntry[]>(API.adminLeaderboard, stringifyParams(params)),
+  adminDashboard: (signal?: AbortSignal) => apiGet<AdminDashboardData>(API.adminDashboard, undefined, signal),
 
-  myDashboard: () => apiGet<DashboardSummary>(API.myDashboard),
-
-  adminDashboard: () => apiGet<AdminDashboardData>(API.adminDashboard),
-
-  adminMap: (employeeId?: string) => apiGet<EmployeeMapMarker[]>(API.adminMap, employeeId ? { employeeId } : undefined),
+  adminMap: (employeeId?: string, signal?: AbortSignal) =>
+    apiGet<EmployeeMapMarker[]>(API.adminMap, employeeId ? { employeeId } : undefined, signal),
 };
 
 function stringifyParams(

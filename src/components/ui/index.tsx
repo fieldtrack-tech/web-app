@@ -194,17 +194,6 @@ export function Pagination({
   );
 }
 
-// ─── Divider ─────────────────────────────────────────────────────────────
-export function Divider({ className }: { className?: string }) {
-  return (
-    <div
-      className={cn("h-px w-full", className)}
-      style={{ background: "hsl(var(--outline-variant) / 0.3)" }}
-      aria-hidden
-    />
-  );
-}
-
 // ─── Avatar ───────────────────────────────────────────────────────────────
 interface AvatarProps {
   name: string | null | undefined;
@@ -232,34 +221,5 @@ export function Avatar({ name, size = "md", className }: AvatarProps) {
     >
       {initials}
     </div>
-  );
-}
-
-// ─── Select Filter ────────────────────────────────────────────────────────
-interface FilterSelectProps {
-  value: string;
-  onChange: (v: string) => void;
-  options: { label: string; value: string }[];
-  className?: string;
-}
-
-export function FilterSelect({
-  value,
-  onChange,
-  options,
-  className,
-}: FilterSelectProps) {
-  return (
-    <select
-      className={cn("select h-9 text-xs min-w-[140px]", className)}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      {options.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
   );
 }

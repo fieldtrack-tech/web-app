@@ -78,9 +78,10 @@ Pagination pattern in list screens and hooks:
 
 Known implemented constraints:
 
-- some aggregate/status-bucket views intentionally fetch fixed windows and merge client-side for UX speed
-- status buckets fetch only 100 rows each; employee history/session fallback
-  lookups also use fixed pages, so older/larger datasets can be omitted
+- admin session lists group the latest check-in per employee within each 100-row page
+- employee session history loads 50 rows per page on demand; personal session
+  details fetch by ID and can show cached history while loading
+- pending expense review loads up to 100 records per employee
 - the auth provider cancels and clears cached requests when the login identity changes
 
 ## Camera, preset sites and earnings
@@ -95,7 +96,8 @@ Employees confirm arrival at a preset site by submitting a fresh GPS fix to the 
 `/admin/field` contains confirmed INR / IST setup, full site-definition editing,
 visit rates/radii, employee salary history and reports/CSV export for daily,
 weekly, monthly and custom periods. `/employee/earnings` uses the employee-only
-report endpoint. Admin reports poll every 30 seconds. The admin payment panel
+report endpoint. Reports poll every 30 seconds. Admin reports render daily rows
+and attendance evidence only for expanded employees. The admin payment panel
 shows outstanding pay and saved payments for the selected employee.
 
 ## Live Updates (SSE)
@@ -109,14 +111,17 @@ Admin live-update code is designed for server-sent events:
   - `session.checkout`
   - `expense.created`
   - `expense.status`
+  - `connected` and `system.refresh` for recovery
 
 Behavior:
 
-- targeted invalidation of sessions/dashboard/map/expense queries
+- batched invalidation of affected sessions, dashboard, map, reports, expense
+  and employee queries without refetching the field directory
 - bearer authentication and reconnection with exponential backoff
 - connection active only for authenticated admins
 
-The Next.js proxy streams events. Backend events are process-local. Live maps
+The Next.js proxy streams events. On reconnection or subscriber recovery, the
+client refreshes views that may have missed events. Live maps
 poll the database-backed endpoint every 10 seconds to show latest GPS regardless
 of which API replica receives the update.
 

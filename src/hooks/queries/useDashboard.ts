@@ -11,26 +11,30 @@ export type LiveFleetMember = EmployeeMapMarker & { stale: boolean };
 
 export function useAdminMap(employeeId?: string) {
   const { identityKey, role } = useAuthContext();
-  const query = useQuery({
+  return useQuery({
     queryKey: ["adminMap", identityKey, employeeId],
-    queryFn: () => analyticsApi.adminMap(employeeId),
+    queryFn: async ({ signal }) => {
+      const markers = await analyticsApi.adminMap(employeeId, signal);
+      const now = Date.now();
+      const fleet: LiveFleetMember[] = [];
+      for (const marker of markers) {
+        if (marker.status !== "ACTIVE") continue;
+        fleet.push({ ...marker, stale: now - Date.parse(marker.recordedAt) >= LIVE_FIX_MAX_AGE_MS });
+      }
+      return fleet;
+    },
     enabled: role === "ADMIN",
     staleTime: 8_000,
     refetchInterval: 10_000,
     refetchOnWindowFocus: true,
     meta: { suppressGlobalError: true },
   });
-  const now = Date.now();
-  const data: LiveFleetMember[] | undefined = query.data
-    ?.filter((marker) => marker.status === "ACTIVE")
-    .map((marker) => ({ ...marker, stale: now - Date.parse(marker.recordedAt) >= LIVE_FIX_MAX_AGE_MS }));
-  return { ...query, data };
 }
 
 export function useAdminDashboard() {
   return useQuery<AdminDashboardData>({
     queryKey: ["adminDashboard"],
-    queryFn: () => analyticsApi.adminDashboard(),
+    queryFn: ({ signal }) => analyticsApi.adminDashboard(signal),
     staleTime: 60_000,
   });
 }

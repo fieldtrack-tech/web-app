@@ -38,9 +38,10 @@ export function SearchBar() {
   return (
     <div ref={containerRef} className="relative w-full max-w-md">
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant" />
+        <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant" />
         <input
           type="text"
+          aria-label="Search employees and expenses"
           className="input pl-10 pr-8 h-10 w-full text-sm"
           placeholder="Search employees, expenses…"
           value={query}
@@ -52,6 +53,8 @@ export function SearchBar() {
         />
         {query && (
           <button
+            type="button"
+            aria-label="Clear search"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
             onClick={() => {
               setQuery("");
@@ -59,7 +62,7 @@ export function SearchBar() {
               setIsOpen(false);
             }}
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         )}
       </div>

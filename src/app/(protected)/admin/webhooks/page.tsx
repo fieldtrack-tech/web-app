@@ -1,24 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useDeleteWebhook, useTestWebhook, useWebhooks } from "@/hooks/queries/useWebhooks";
-import { webhooksApi } from "@/lib/api/webhooks";
+import { useDeleteWebhook, useTestWebhook, useToggleWebhook, useWebhooks } from "@/hooks/queries/useWebhooks";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { LoadingState } from "@/components/ui";
 import { DeliveryPanel } from "@/components/webhook-test/DeliveryPanel";
 import { WebhookSetupCard } from "@/components/webhook-test/WebhookSetupCard";
 
 export default function AdminWebhooksPage() {
-  const client = useQueryClient();
   const { data: webhooks, isLoading, error } = useWebhooks();
   const del = useDeleteWebhook();
   const testWebhook = useTestWebhook();
-  const toggleWebhook = useMutation({
-    mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
-      webhooksApi.update(id, { is_active }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["webhooks"] }),
-  });
+  const toggleWebhook = useToggleWebhook();
   const [expanded, setExpanded] = useState<string | null>(null);
 
   return (

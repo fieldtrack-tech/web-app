@@ -26,12 +26,12 @@ export function EmployeePayment({ employeeId, selection, timezone }: {
   const [saved, setSaved] = useState<string>();
   const history = useQuery({
     queryKey: ["field", "payments", employeeId],
-    queryFn: () => fieldApi.paymentHistory(employeeId),
+    queryFn: ({ signal }) => fieldApi.paymentHistory(employeeId, signal),
     meta: { suppressGlobalError: true },
   });
   const preview = useQuery({
     queryKey: ["field", "payment-preview", employeeId, selection, component],
-    queryFn: () => fieldApi.paymentPreview(employeeId, selection, component),
+    queryFn: ({ signal }) => fieldApi.paymentPreview(employeeId, selection, component, signal),
     meta: { suppressGlobalError: true },
     staleTime: 5_000,
   });

@@ -5,6 +5,7 @@
 export const API = {
   // Sessions
   sessions: "/attendance/my-sessions",
+  sessionById: (id: string) => `/attendance/sessions/${id}`,
   adminSessions: "/admin/sessions",
 
   // Locations
@@ -22,12 +23,10 @@ export const API = {
   // Analytics
   orgSummary: "/admin/org-summary",
   topPerformers: "/admin/top-performers",
-  adminLeaderboard: "/admin/leaderboard",
   sessionTrend: "/admin/session-trend",
   leaderboard: "/leaderboard",
 
   // Dashboards
-  myDashboard: "/dashboard/my-summary",
   adminDashboard: "/admin/dashboard",
 
   // Monitoring
@@ -42,8 +41,6 @@ export const API = {
   createEmployee: "/admin/employees",
   listEmployees: "/admin/employees",
   getEmployee: (id: string) => `/admin/employees/${id}`,
-  updateEmployee: (id: string) => `/admin/employees/${id}`,
-  setEmployeeStatus: (id: string) => `/admin/employees/${id}/status`,
   employeeProfile: (id: string) => `/admin/employees/${id}/profile`,
 
   // Search
@@ -52,17 +49,12 @@ export const API = {
   // Profile
   myProfile: "/profile/me",
 
-  // Auth identity (future endpoint — returns { id, email, role, orgId } from JWT)
-  authMe: "/auth/me",
-
   // Webhooks
   webhooks: "/admin/webhooks",
   webhookById: (id: string) => `/admin/webhooks/${id}`,
   testWebhook: (id: string) => `/admin/webhooks/${id}/test`,
   webhookLogs: "/admin/webhooks/logs",
   retryWebhookLog: (id: string) => `/admin/webhooks/logs/${id}/retry`,
-  webhookDeliveries: "/admin/webhook-deliveries",
-  retryDelivery: (id: string) => `/admin/webhook-deliveries/${id}/retry`,
 
   // Exports
   expensesExport: "/admin/expenses/export",

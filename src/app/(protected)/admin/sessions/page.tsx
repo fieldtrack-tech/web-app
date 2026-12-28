@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ChevronRight, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrgSessions, useForceCheckout } from "@/hooks/queries/useSessions";
-import { PageHeader, EmptyState } from "@/components/ui";
+import { PageHeader, EmptyState, Pagination } from "@/components/ui";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { ActivityBadge } from "@/components/ActivityBadge";
@@ -23,27 +23,26 @@ function deriveStatus(session: AttendanceSession): ActivityStatus {
 export default function AdminSessionsPage() {
   const { permissions } = useAuth();
   const [tab, setTab] = useState<FilterTab>("all");
+  const [page, setPage] = useState(1);
+  const LIMIT = 100;
   const forceCheckoutMutation = useForceCheckout();
 
-  const { data, isLoading, error, refetch } = useOrgSessions(1, 100, tab);
+  const { data, isLoading, error, refetch } = useOrgSessions(page, LIMIT, tab);
   const sessionData = data?.data;
 
   const grouped = useMemo(() => {
-    const sessions = sessionData ?? [];
-    const map = new Map<string, AttendanceSession[]>();
-    for (const s of sessions) {
-      const arr = map.get(s.employee_id) ?? [];
-      arr.push(s);
-      map.set(s.employee_id, arr);
+    const latestByEmployee = new Map<string, { latest: AttendanceSession; time: number }>();
+    for (const session of sessionData ?? []) {
+      const previous = latestByEmployee.get(session.employee_id);
+      const time = Date.parse(session.checkin_at);
+      if (!previous || time > previous.time) {
+        latestByEmployee.set(session.employee_id, { latest: session, time });
+      }
     }
 
-    const rows = Array.from(map.entries()).map(([employeeId, all]) => {
-      const sorted = [...all].sort(
-        (a, b) => new Date(b.checkin_at).getTime() - new Date(a.checkin_at).getTime()
-      );
-      const latest = sorted[0];
+    const rows = Array.from(latestByEmployee, ([employeeId, { latest, time }]) => {
       const status = latest.activityStatus ?? deriveStatus(latest);
-      return { employeeId, latest, status, count: sorted.length };
+      return { employeeId, latest, status, time };
     });
 
     // Sort by status priority: ACTIVE → RECENT → INACTIVE, then by checkin_at DESC
@@ -52,7 +51,7 @@ export default function AdminSessionsPage() {
     return rows.sort((a, b) => {
       const diff = statusPriority(a.status) - statusPriority(b.status);
       if (diff !== 0) return diff;
-      return new Date(b.latest.checkin_at).getTime() - new Date(a.latest.checkin_at).getTime();
+      return b.time - a.time;
     });
   }, [sessionData]);
 
@@ -69,7 +68,7 @@ export default function AdminSessionsPage() {
         {(["all", "active", "recent", "inactive"] as const).map((k) => (
           <button
             key={k}
-            onClick={() => setTab(k as FilterTab)}
+            onClick={() => { setTab(k as FilterTab); setPage(1); }}
             className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === k ? "bg-primary text-on-primary" : "text-on-surface-variant hover:text-on-surface"}`}
           >
             {k.toUpperCase()}
@@ -141,6 +140,19 @@ export default function AdminSessionsPage() {
           </table>
         </div>
       )}
+      {!isLoading && (data?.pagination.total ?? 0) > 0 ? (
+        <Pagination
+          page={page}
+          hasMore={page < (data?.pagination.totalPages ?? 0)}
+          onPrev={() => setPage((value) => Math.max(1, value - 1))}
+          onNext={() => setPage((value) => value + 1)}
+          onGoToPage={setPage}
+          showing={sessionData?.length ?? 0}
+          total={data?.pagination.total ?? 0}
+          totalPages={data?.pagination.totalPages ?? 0}
+          limit={LIMIT}
+        />
+      ) : null}
     </div>
   );
 }

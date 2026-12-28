@@ -68,14 +68,16 @@ export const fieldApi = {
   salaries: () => apiGet<BasicPay[]>("/admin/field/basic-pay"),
   setSalary: (employeeId: string, body: { effective_month: string; amount_minor: number }) =>
     apiPost(`/admin/field/basic-pay/${employeeId}`, body),
-  report: (selection: FieldReportSelection, employeeId?: string) =>
-    apiGet<FieldReport>("/admin/field/reports", reportParams(selection, employeeId)),
-  myReport: (selection: FieldReportSelection) => apiGet<FieldReport>("/field/my-report", reportParams(selection)),
+  report: (selection: FieldReportSelection, employeeId?: string, signal?: AbortSignal) =>
+    apiGet<FieldReport>("/admin/field/reports", reportParams(selection, employeeId), signal),
+  myReport: (selection: FieldReportSelection, signal?: AbortSignal) =>
+    apiGet<FieldReport>("/field/my-report", reportParams(selection), signal),
   export: (selection: FieldReportSelection, employeeId?: string) =>
     apiGet<{ filename: string; csv: string }>("/admin/field/reports/export", reportParams(selection, employeeId)),
-  paymentHistory: (employeeId: string) => apiGet<PaymentRecord[]>(`/admin/field/payments/${employeeId}`),
-  paymentPreview: (employeeId: string, selection: FieldReportSelection, component: PaymentComponent) =>
-    apiGet<PaymentPreview>(`/admin/field/payments/${employeeId}/preview`, { ...reportParams(selection), component }),
+  paymentHistory: (employeeId: string, signal?: AbortSignal) =>
+    apiGet<PaymentRecord[]>(`/admin/field/payments/${employeeId}`, undefined, signal),
+  paymentPreview: (employeeId: string, selection: FieldReportSelection, component: PaymentComponent, signal?: AbortSignal) =>
+    apiGet<PaymentPreview>(`/admin/field/payments/${employeeId}/preview`, { ...reportParams(selection), component }, signal),
   recordPayment: (employeeId: string, selection: FieldReportSelection, component: PaymentComponent, total: number, requestId: string, reference: string) =>
     apiPost<PaymentRecord>(`/admin/field/payments/${employeeId}`, {
       ...reportParams(selection), component, expected_total_minor: total, request_id: requestId,
@@ -92,6 +94,14 @@ export function moneyToMinor(value: string) {
   if (!Number.isSafeInteger(amount) || amount > 100_000_000_000) throw new Error("Amount is too large.");
   return amount;
 }
+const payFormatters = new Map<string, Intl.NumberFormat>();
+
 export function formatPay(amount: number | null, currency: string) {
-  return amount == null ? "—" : new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount / 100);
+  if (amount == null) return "—";
+  let formatter = payFormatters.get(currency);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
+    payFormatters.set(currency, formatter);
+  }
+  return formatter.format(amount / 100);
 }

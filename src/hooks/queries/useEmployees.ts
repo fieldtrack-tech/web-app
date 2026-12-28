@@ -16,26 +16,26 @@ export const employeeKeys = {
 export function useEmployees(page = 1, limit = 50, search?: string, segment?: string) {
   return useQuery({
     queryKey: employeeKeys.list(page, limit, search, segment),
-    queryFn: () => adminApi.employees(page, limit, { search, segment }),
+    queryFn: ({ signal }) => adminApi.employees(page, limit, { search, segment }, signal),
     staleTime: 30_000,
     placeholderData: (prev) => prev,
   });
 }
 
-export function useEmployee(id: string | null) {
+export function useEmployee(id: string) {
   return useQuery({
     enabled: !!id,
-    queryKey: employeeKeys.detail(id!),
-    queryFn: () => adminApi.employee(id!),
+    queryKey: employeeKeys.detail(id),
+    queryFn: ({ signal }) => adminApi.employee(id, signal),
     staleTime: 30_000,
   });
 }
 
-export function useEmployeeProfile(id: string | null) {
+export function useEmployeeProfile(id: string) {
   return useQuery<EmployeeProfileDetail>({
     enabled: !!id,
-    queryKey: employeeKeys.profile(id!),
-    queryFn: () => adminApi.employeeProfile(id!),
+    queryKey: employeeKeys.profile(id),
+    queryFn: ({ signal }) => adminApi.employeeProfile(id, signal),
     staleTime: 30_000,
   });
 }
@@ -44,7 +44,7 @@ export function useSearch(q: string) {
   return useQuery<SearchResults>({
     enabled: q.length > 0,
     queryKey: employeeKeys.search(q),
-    queryFn: () => adminApi.search(q),
+    queryFn: ({ signal }) => adminApi.search(q, signal),
     staleTime: 10_000,
   });
 }
@@ -52,7 +52,7 @@ export function useSearch(q: string) {
 export function useAuditLogs(limit = 50, before?: string) {
   return useQuery<AuditLog[]>({
     queryKey: employeeKeys.auditLogs(limit, before),
-    queryFn: () => adminApi.auditLogs(limit, before),
+    queryFn: ({ signal }) => adminApi.auditLogs(limit, before, signal),
     staleTime: 15_000,
   });
 }

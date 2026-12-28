@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { Search, Users } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEmployees } from "@/hooks/queries/useEmployees";
 import {
@@ -28,17 +29,14 @@ export function EmployeeTable() {
   const router = useRouter();
   const LIMIT = 50;
 
-  // Debounce search input
-  const debounceRef = useMemo(() => {
-    let timeoutId: ReturnType<typeof setTimeout>;
-    return (value: string) => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        setDebouncedSearch(value);
-        setPage(1);
-      }, 300);
-    };
-  }, []);
+  useEffect(() => {
+    if (search === debouncedSearch) return;
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, debouncedSearch]);
 
   const { data, isLoading } = useEmployees(page, LIMIT, debouncedSearch || undefined, segment);
   const employees = data?.data ?? [];
@@ -51,10 +49,16 @@ export function EmployeeTable() {
   return (
     <div className="space-y-4">
       {/* Segments */}
-      <div className="flex items-center gap-1 rounded-xl bg-surface-container p-1">
+      <div
+        role="group"
+        aria-label="Filter employees by activity"
+        className="flex items-center gap-1 rounded-xl bg-surface-container p-1"
+      >
         {SEGMENTS.map((seg) => (
           <button
+            type="button"
             key={seg.label}
+            aria-pressed={segment === seg.value}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
               segment === seg.value
                 ? "bg-primary text-on-primary"
@@ -82,12 +86,14 @@ export function EmployeeTable() {
           )}
         </div>
         <div className="relative max-w-xs w-full sm:w-auto">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-on-surface-variant" />
+          <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-on-surface-variant" />
           <input
+            type="text"
             className="input pl-9 h-9 text-xs"
+            aria-label="Search employees by name or code"
             placeholder="Search name or code…"
             value={search}
-            onChange={(e) => { setSearch(e.target.value); debounceRef(e.target.value); }}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </div>
       </div>
@@ -129,9 +135,13 @@ export function EmployeeTable() {
                       <div className="flex items-center gap-2.5">
                         <Avatar name={emp.name} size="md" />
                         <div>
-                          <p className="font-medium text-on-surface">
+                          <Link
+                            href={`/admin/employees/${emp.id}`}
+                            className="font-medium text-on-surface rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            onClick={(event) => event.stopPropagation()}
+                          >
                             {emp.name ?? "—"}
-                          </p>
+                          </Link>
                           <p className="text-xs text-on-surface-variant">
                             {emp.employee_code ? `#${emp.employee_code}` : emp.id}
                           </p>

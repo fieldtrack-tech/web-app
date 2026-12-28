@@ -6,16 +6,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { useToast } from "@/components/ui/use-toast";
-import { validateEnv } from "@/lib/env";
 import { useEffect, type ReactNode } from "react";
-
-function EnvValidator({ children }: { children: ReactNode }) {
-  useEffect(() => {
-    validateEnv();
-  }, []);
-
-  return <>{children}</>;
-}
 
 function GlobalErrorToast() {
   const { toast } = useToast();
@@ -64,11 +55,9 @@ export function Providers({ children }: { children: ReactNode }) {
     >
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <EnvValidator>
-            {children}
-            <GlobalErrorToast />
-            <Toaster />
-          </EnvValidator>
+          {children}
+          <GlobalErrorToast />
+          <Toaster />
         </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>

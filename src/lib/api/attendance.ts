@@ -1,4 +1,4 @@
-import { apiGetPaginated, apiPost } from "@/lib/api/client";
+import { apiGet, apiGetPaginated, apiPost } from "@/lib/api/client";
 import { API } from "@/lib/api/endpoints";
 import type { AttendanceSession } from "@/types";
 import type { CameraCheckIn } from "./field-operations";
@@ -15,37 +15,19 @@ export const attendanceApi = {
       status,
     }, signal),
 
-  orgSessions: (page = 1, limit = 50, status?: string) =>
+  orgSessions: (page = 1, limit = 50, status?: string, signal?: AbortSignal) =>
     apiGetPaginated<AttendanceSession>(API.adminSessions, {
       page: String(page),
       limit: String(limit),
       ...(status && status !== "all" ? { status } : {}),
-    }),
+    }, signal),
 
-  allOrgSessions: () =>
-    apiGetPaginated<AttendanceSession>(API.adminSessions, {
-      page: "1",
-      limit: "50",
-    }),
-
-  recalculate: (sessionId: string) =>
-    apiPost<{ queued: boolean }>(
-      `/attendance/${sessionId}/recalculate`
-    ),
-
-  employeeHistory: (employeeId: string) =>
+  employeeHistory: (employeeId: string, page = 1, limit = 50, signal?: AbortSignal) =>
     apiGetPaginated<AttendanceSession>(API.adminSessions, {
       employee_id: employeeId,
-      page: "1",
-      limit: "50",
-    }),
+      page: String(page),
+      limit: String(limit),
+    }, signal),
 
-  byIdFallback: async (id: string): Promise<AttendanceSession | undefined> => {
-    const page = await apiGetPaginated<AttendanceSession>(API.sessions, {
-      page: "1",
-      limit: "50",
-      status: "all",
-    });
-    return page.data.find((s) => s.id === id);
-  },
+  byId: (id: string, signal?: AbortSignal) => apiGet<AttendanceSession>(API.sessionById(id), undefined, signal),
 };

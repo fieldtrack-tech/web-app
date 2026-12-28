@@ -1,10 +1,7 @@
 "use client";
 
-// NOTE: Leaflet CSS must be imported globally — done in globals.css overrides.
-// Dynamic import is used in pages to avoid SSR issues with Leaflet.
-
 import { useEffect, useRef } from "react";
-import type { Map as LeafletMap } from "leaflet";
+import * as L from "leaflet";
 import type { LocationPoint } from "@/types";
 import { EmptyState } from "@/components/ui";
 
@@ -13,94 +10,57 @@ interface RouteMapProps {
   className?: string;
 }
 
-export function RouteMap({ points, className = "h-64 w-full rounded-2xl" }: RouteMapProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<LeafletMap | null>(null);
+function MapView({ points, className = "h-64 w-full rounded-2xl" }: RouteMapProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
 
-  // NOTE: useEffect must be called before any conditional returns (Rules of Hooks)
   useEffect(() => {
-    if (typeof window === "undefined" || !containerRef.current || points.length === 0) return;
-
-    (async () => {
-      const L = await import("leaflet");
-
-      // Destroy existing map instance
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
-
-      const center: [number, number] = [points[0].latitude, points[0].longitude];
-
-      const map = L.map(containerRef.current!, {
-        center,
-        zoom: 13,
-        zoomControl: true,
-        attributionControl: true,
-      });
-      mapRef.current = map;
-
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "© OpenStreetMap contributors",
-        className: "map-tiles",
-      }).addTo(map);
-
-      if (points.length > 1) {
-        const latLngs = points.map(
-          (p): [number, number] => [p.latitude, p.longitude]
-        );
-        // Read theme-aware colors from computed CSS variables
-        const style = getComputedStyle(document.documentElement);
-        const routeColor = style.getPropertyValue("--chart-line-primary").trim() || "#6366f1";
-        const startColor = style.getPropertyValue("--chart-line-secondary").trim() || "#22c55e";
-        const errorColor = style.getPropertyValue("--error").trim() || "#f87171";
-
-        L.polyline(latLngs, {
-          color: routeColor,
-          weight: 3,
-          opacity: 0.85,
-        }).addTo(map);
-
-        // Start marker
-        L.circleMarker(latLngs[0], {
-          radius: 6,
-          fillColor: startColor,
-          color: "#ffffff",
-          weight: 2,
-          opacity: 1,
-          fillOpacity: 1,
-        }).addTo(map);
-
-        // End marker
-        L.circleMarker(latLngs[latLngs.length - 1], {
-          radius: 6,
-          fillColor: errorColor,
-          color: "#ffffff",
-          weight: 2,
-          opacity: 1,
-          fillOpacity: 1,
-        }).addTo(map);
-
-        map.fitBounds(L.latLngBounds(latLngs), { padding: [20, 20] });
-      }
-    })();
-
+    if (!container.current) return;
+    const instance = L.map(container.current);
+    map.current = instance;
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "© OpenStreetMap contributors",
+      className: "map-tiles",
+    }).addTo(instance);
     return () => {
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
+      instance.remove();
+      map.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const coordinates = points.map((point): L.LatLngTuple => [point.latitude, point.longitude]);
+    if (coordinates.length === 1) {
+      instance.setView(coordinates[0], 13);
+      return;
+    }
+
+    const style = getComputedStyle(document.documentElement);
+    const routeColor = style.getPropertyValue("--chart-line-primary").trim() || "#6366f1";
+    const startColor = style.getPropertyValue("--chart-line-secondary").trim() || "#22c55e";
+    const error = style.getPropertyValue("--error").trim();
+    const route = L.layerGroup().addTo(instance);
+    const line = L.polyline(coordinates, { color: routeColor, weight: 3, opacity: 0.85 }).addTo(route);
+    const marker = { radius: 6, color: "#ffffff", weight: 2, fillOpacity: 1 };
+    L.circleMarker(coordinates[0], { ...marker, fillColor: startColor }).addTo(route);
+    L.circleMarker(coordinates[coordinates.length - 1], {
+      ...marker,
+      fillColor: error ? `hsl(${error})` : "#f87171",
+    }).addTo(route);
+    instance.fitBounds(line.getBounds(), { padding: [20, 20] });
+    return () => { route.remove(); };
   }, [points]);
 
-  if (points.length === 0) {
-    return (
-      <EmptyState
-        title="No route data available"
-        description="GPS location data is not available for this session."
-      />
-    );
-  }
+  return <div ref={container} className={className} />;
+}
 
-  return <div ref={containerRef} className={className} />;
+export function RouteMap(props: RouteMapProps) {
+  return props.points.length ? <MapView {...props} /> : (
+    <EmptyState
+      title="No route data available"
+      description="GPS location data is not available for this session."
+    />
+  );
 }

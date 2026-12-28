@@ -238,19 +238,6 @@ export interface OrgSummaryData {
 
 export type OrgSummary = OrgSummaryData;
 
-export interface UserSummaryData {
-  userId: string;
-  totalSessions: number;
-  totalDistanceKm: number;
-  totalDurationSeconds: number;
-  avgDistanceKmPerSession: number;
-  avgDurationSecondsPerSession: number;
-  totalExpenses: number;
-  approvedExpenseAmount: number;
-}
-
-export type UserSummary = UserSummaryData;
-
 export interface TopPerformerEntry {
   employeeId: string;
   employeeName: string;
@@ -298,14 +285,6 @@ export interface EmployeeProfileData {
     expensesSubmitted: number;
     expensesApproved: number;
   };
-}
-
-export interface DashboardSummary {
-  sessionsThisWeek: number;
-  distanceThisWeek: number;
-  hoursThisWeek: number;
-  expensesSubmitted: number;
-  expensesApproved: number;
 }
 
 export interface AdminDashboardData {

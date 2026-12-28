@@ -32,14 +32,14 @@ export function DeliveryPanel({ webhookId }: DeliveryPanelProps) {
         <h3 className="font-manrope font-bold text-on-surface">Deliveries</h3>
         <div className="flex items-center gap-2">
           {!webhookId ? (
-            <select className="select h-8 text-xs" value={filterWebhook} onChange={(e) => { setFilterWebhook(e.target.value); setPage(1); }}>
+            <select aria-label="Filter deliveries by webhook" className="select h-8 text-xs" value={filterWebhook} onChange={(e) => { setFilterWebhook(e.target.value); setPage(1); }}>
               <option value="">All webhooks</option>
               {(hooks ?? []).map((w) => (
                 <option key={w.id} value={w.id}>{w.url}</option>
               ))}
             </select>
           ) : null}
-          <select className="select h-8 text-xs" value={status} onChange={(e) => { setStatus(e.target.value as DeliveryStatus | ""); setPage(1); }}>
+          <select aria-label="Filter deliveries by status" className="select h-8 text-xs" value={status} onChange={(e) => { setStatus(e.target.value as DeliveryStatus | ""); setPage(1); }}>
             <option value="">All statuses</option>
             <option value="pending">pending</option>
             <option value="success">success</option>

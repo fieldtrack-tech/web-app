@@ -13,13 +13,6 @@ export interface CreateWebhookBody {
   secret: string;
 }
 
-export interface UpdateWebhookBody {
-  url?: string;
-  events?: WebhookEventType[];
-  is_active?: boolean;
-  secret?: string;
-}
-
 export function useWebhooks() {
   return useQuery({
     queryKey: ["webhooks"],
@@ -50,10 +43,11 @@ export function useCreateWebhook() {
   });
 }
 
-export function useUpdateWebhook(id: string) {
+export function useToggleWebhook() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: UpdateWebhookBody) => webhooksApi.update(id, body),
+    mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
+      webhooksApi.update(id, { is_active }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["webhooks"] }),
   });
 }

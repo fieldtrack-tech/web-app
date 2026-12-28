@@ -42,19 +42,27 @@ export function WebhookSetupCard() {
     <div className="card space-y-4">
       <h3 className="font-manrope font-bold text-on-surface">Register Webhook</h3>
       <form className="space-y-3" onSubmit={onSubmit}>
-        <input
-          className="input w-full"
-          placeholder="https://example.com/webhook"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          required
-        />
-        <input
-          className="input w-full"
-          placeholder="secret"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-        />
+        <div className="space-y-1">
+          <label htmlFor="webhook-url" className="text-xs font-medium text-on-surface">Webhook URL</label>
+          <input
+            id="webhook-url"
+            className="input w-full"
+            placeholder="https://example.com/webhook"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            required
+          />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="webhook-secret" className="text-xs font-medium text-on-surface">Signing secret</label>
+          <input
+            id="webhook-secret"
+            className="input w-full"
+            placeholder="secret"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+          />
+        </div>
         <div className="grid grid-cols-2 gap-2">
           {eventOptions.map((e) => (
             <label key={e} className="text-xs text-on-surface-variant flex items-center gap-2">
